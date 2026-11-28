@@ -167,7 +167,7 @@ function renderTote(t) {
 
 async function packed(t) {
   const made = v => ({ ...(tote(t.id) || t), packed: today(), out: false, note: v.note, place: v.place });
-  const v = await sheet({ title: `Packing tote ${t.id}`, ok: 'Packed', fields: [
+  const v = await sheet({ title: `Packing tote ${t.id}`, ok: 'Packed', draft: 'packing:' + t.id, fields: [
     { name: 'note', label: 'Note to next year', type: 'textarea', rows: 4, value: t.note, placeholder: 'What broke, what you ran out of, what to buy before it comes out again.' },
     { name: 'place', label: 'Where it\'s going', value: t.place },
   ], check: v => refusedLine(made(v)) });
@@ -239,7 +239,7 @@ async function editTote(t) {
     if ((!exists || t.id !== id) && tote(id)) return { field: 'id', line: `There's already a tote ${id}.` };
     return refusedLine(doc);
   };
-  const v = await sheet({ title: t?.id ? `Tote ${t.id}` : 'New tote', danger: exists ? 'Delete' : null, check, body: picks, fields: [
+  const v = await sheet({ title: t?.id ? `Tote ${t.id}` : 'New tote', danger: exists ? 'Delete' : null, check, body: picks, draft: 'tote:' + (exists ? t.id : 'new:' + (t?.id || '')), fields: [
     { name: 'id', label: 'Number', value: t?.id || nextNumber(), inputmode: 'numeric', hint: exists ? 'The number on its sticker. Changing it needs a new sticker.' : 'Write it big on the tote too.' },
     { name: 'name', label: 'What it is', value: t?.name, required: true, placeholder: 'Christmas lights and the porch train' },
     { name: 'season', label: 'Season', type: 'select', value: t?.season || 'christmas', options: SEASONS.map(s => [s[0], s[1]]) },
@@ -280,7 +280,7 @@ function renderBuild(b) {
 async function editBuild(b) {
   const made = v => ({ ...(b || {}), id: b?.id || uniqueBuildId(v.name), ...v });
   const check = v => !b && !ledger.synced('builds') ? STILL_LOADING : refusedLine(made(v));
-  const v = await sheet({ title: b ? b.name : 'New build card', danger: b ? 'Delete' : null, check, fields: [
+  const v = await sheet({ title: b ? b.name : 'New build card', danger: b ? 'Delete' : null, check, draft: 'build:' + (b?.id || 'new'), fields: [
     { name: 'name', label: 'Name', value: b?.name, required: true },
     { name: 'season', label: 'Season', type: 'select', value: b?.season || 'christmas', options: SEASONS.map(s => [s[0], s[1]]) },
     { name: 'power', label: 'Power', value: b?.power, placeholder: '12 V 1 A barrel supply, centre positive' },
