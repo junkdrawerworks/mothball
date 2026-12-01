@@ -16,6 +16,7 @@
 - **Repacking.** Move beside a contents line, or on a build card, sends it to another tote and saves both at once.
 - **Do I have…?** The box on the home page finds a thing in any tote's contents, a tote by its name or a build card, each under its tote's number.
 - **A note to next year.** "I packed it" asks what broke or ran out, and the tote shows it at the top next time.
+- **Undo.** I packed it, I unpacked it and Delete (a tote or a build card) say so with Undo beside it for a few seconds: it goes back as it was, on the ledger too, unless another phone or laptop has changed it since.
 - **Labels.** A printable card with the number, the builds and contents (six lines), and a QR code, to tape over the sticker.
 - **Import and Save a copy.** Import fills in from a file (the starter cards), never blanking what's typed. Save a copy downloads every tote and card as a file Import reads back: after a mistake, a cleared list gets its lines back and the totes and cards deleted since are offered back, each ticked.
 - **Switchboard.** Records live in your Switchboard ledger (a Google Sheet you own), so they follow you between the phone and the laptop. Connect from [tag.junkdrawer.works](https://tag.junkdrawer.works/).

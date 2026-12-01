@@ -1,5 +1,5 @@
 // Mothball: what's in each seasonal tote, and how to bring every build in it back to life next year.
-import { $, h, mount, toast, sheet, confirmSheet, route, go, dayText, agoText, qrSvg, loadQr, today, lines, held, sampleLink, onRoute, saveFile, bringBack } from './kit/ui.js';
+import { $, h, mount, toast, undoToast, sheet, confirmSheet, route, go, dayText, agoText, qrSvg, loadQr, today, lines, held, sampleLink, onRoute, saveFile, bringBack } from './kit/ui.js';
 import { Ledger, watchConnectLinks, importSummary, refusedLine, STILL_LOADING } from './kit/ledger.js';
 import { tagUrl } from './kit/tags.js';
 import { nfcPanel } from './kit/panel.js';
@@ -172,13 +172,13 @@ async function packed(t) {
     { name: 'place', label: 'Where it\'s going', value: t.place },
   ], check: v => refusedLine(made(v)) });
   if (!v || v.__danger) return;
-  ledger.put('totes', made(v));
+  const rec = ledger.undoable(() => ledger.put('totes', made(v)));   // Undo, for a few seconds: the tote as it was
   [...checked].filter(k => k.startsWith(t.id + ':')).forEach(k => checked.delete(k));
-  toast(`Tote ${t.id} packed.`); render();
+  undoToast(`Tote ${t.id} packed.`, ledger, rec, { render }); render();
 }
 function unpacked(t) {
-  ledger.put('totes', { ...(tote(t.id) || t), unpacked: today(), out: true });
-  toast(`Tote ${t.id} is out.`); render();
+  const rec = ledger.undoable(() => ledger.put('totes', { ...(tote(t.id) || t), unpacked: today(), out: true }));
+  undoToast(`Tote ${t.id} is out.`, ledger, rec, { render }); render();
 }
 // Repacking: a contents line or a build card moved to another tote, picked from the others ('02 Christmas: windows'),
 // both totes saved together (totes.js lineMoved, cardMoved), so nothing is retyped and nothing ends up in both. Each
@@ -250,7 +250,10 @@ async function editTote(t) {
   ] });
   if (!v) return;
   if (v.__danger) {
-    if (await confirmSheet(`Delete tote ${t.id}?`, 'Its list and notes go. The build cards stay.', 'Delete', { danger: true })) { ledger.del('totes', t.id); go('#'); }
+    if (await confirmSheet(`Delete tote ${t.id}?`, 'Its list and notes go. The build cards stay.', 'Delete', { danger: true })) {
+      const rec = ledger.undoable(() => ledger.del('totes', t.id));
+      go('#'); undoToast(`Tote ${t.id} deleted.`, ledger, rec, { render, undone: () => go('#' + t.id) });
+    }
     return;
   }
   const doc = made(v), id = doc.id;
@@ -293,7 +296,13 @@ async function editBuild(b) {
     { name: 'guide', label: 'Build guide link', type: 'url', value: b?.guide },
   ] });
   if (!v) return;
-  if (v.__danger) { if (await confirmSheet(`Delete ${b.name}?`, 'The card goes; totes keep their contents list.', 'Delete', { danger: true })) { ledger.del('builds', b.id); go('#/builds'); } return; }
+  if (v.__danger) {
+    if (await confirmSheet(`Delete ${b.name}?`, 'The card goes; totes keep their contents list.', 'Delete', { danger: true })) {
+      const rec = ledger.undoable(() => ledger.del('builds', b.id));
+      go('#/builds'); undoToast(`${b.name} deleted.`, ledger, rec, { render, undone: () => go('#/build/' + b.id) });
+    }
+    return;
+  }
   const doc = made(v);
   ledger.put('builds', doc);
   go('#/build/' + doc.id); render();

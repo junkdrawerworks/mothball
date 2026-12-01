@@ -175,6 +175,7 @@ export async function appChecks({ page, ctx, base, assert, problems }) {
   await secondDevice({ ctx, base, assert });
   await stickerPage({ ctx, base, assert });
   await renumberChecks({ page, base, assert });
+  await undoChecks({ ctx, base, assert });
   // Back from a tote 40 rows down lands where the list was
   const { backKeepsPlace } = await import('./kit-checks.mjs');
   // every link, button and card header on the sample's screens is a 44 px target
@@ -417,6 +418,74 @@ async function searchChecks({ page, base, assert }) {
 // Repacking, connected to a pretend ledger: Move on a contents line and on a build card picks another tote, and both
 // totes go to the sheet in one batch; Move never ticks its line, a tick on another line stays, a line deleted on another
 // device while the picker was open moves nowhere, and with one tote there's no Move.
+// Undo, in the toast for a few seconds after I packed it, I unpacked it and Delete: the tote (or card) goes back as it
+// was, on the sheet too, and a deleted one's page opens again; a change another phone made since is never undone.
+async function undoChecks({ ctx, base, assert }) {
+  const { DemoLedger } = await import(new URL('../js/kit/ledger.js', import.meta.url));
+  const google = new DemoLedger({ 'mothball.builds': [{ id: 'sleigh', name: 'Light-up sleigh', season: 'christmas' }], 'mothball.totes': [
+    { id: '01', name: 'Porch lights', season: 'christmas', place: 'Garage', items: ['Light strings (4)'], builds: ['sleigh'], packed: '2026-01-04', out: false, note: '' }] });
+  const phone = await ctx.browser().newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+  try {
+    await phone.route('https://script.google.com/**', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(google.handle(JSON.parse(route.request().postData() || '{}'))) }));
+    await phone.addInitScript(() => { try { localStorage.getItem('mothball.ledger') || localStorage.setItem('mothball.ledger',
+      JSON.stringify({ url: 'https://script.google.com/macros/s/AKfyTEST/exec', key: 'k'.repeat(40) })); } catch {} });
+    const p = await phone.newPage();
+    const saved = () => p.waitForFunction(() => window.__mothball.ledger.pending === 0 && /^(Up to date|Saved)$/.test(document.querySelector('#sync').textContent));
+    const undo = async said => { await p.click('#toast.show .toast-act'); await p.waitForSelector(`#toast.show >> text=${said}`); };
+    const tote = () => google.store['mothball.totes']['01'];
+    await p.goto(base + '#01');
+    await p.waitForSelector('.tape >> text=Porch lights');
+    // I unpacked it, then Undo: put away again
+    await p.click('text=I unpacked it');
+    await p.waitForSelector('#toast.show >> text=Tote 01 is out.');
+    await saved();
+    assert.equal(tote().out, true);
+    await undo('Undone.');
+    await p.waitForSelector('.where + p >> text=Packed Jan 4, 2026.');
+    await saved();
+    assert.deepEqual([tote().out, tote().unpacked, tote().packed], [false, undefined, '2026-01-04']);
+    // I packed it with a note, then Undo: the note and the day go back
+    await p.click('text=I packed it');
+    await p.fill('#f-note', 'Two strings out.');
+    await p.click('dialog >> button[type=submit]');
+    await p.waitForSelector('#toast.show >> text=Tote 01 packed.');
+    await saved();
+    await undo('Undone.');
+    await saved();
+    assert.deepEqual([tote().note, tote().packed], ['', '2026-01-04'], 'I packed it stayed on the sheet');
+    // unpacked here, and another phone changed the tote since: not undone, and this phone shows that one's
+    await p.click('text=I unpacked it');
+    await saved();
+    google.write('mothball.totes', { ...tote(), place: 'Porch' });
+    await undo('Not undone: it was changed on another phone or laptop since.');
+    await p.waitForSelector('.where >> text=Porch');
+    assert.deepEqual([tote().out, tote().place], [true, 'Porch']);
+    // Delete the tote, then Undo: back on the sheet and on its page
+    await p.click('#app button:text-is("Edit")');
+    await p.click('dialog[open] button.danger');
+    await p.click('dialog[open] button[type=submit]');
+    await p.waitForSelector('#toast.show >> text=Tote 01 deleted.');
+    await saved();
+    assert.equal(tote()._deleted, true);
+    await undo('Undone.');
+    await p.waitForSelector('.tape >> text=Porch lights');
+    await saved();
+    assert.deepEqual([tote()._deleted, tote().items], [undefined, ['Light strings (4)']]);
+    // a build card, the same
+    await p.goto(base + '#/build/sleigh');
+    await p.click('#app button:text-is("Edit")');
+    await p.click('dialog[open] button.danger');
+    await p.click('dialog[open] button[type=submit]');
+    await p.waitForSelector('#toast.show >> text=Light-up sleigh deleted.');
+    await saved();
+    await undo('Undone.');
+    await p.waitForSelector('details.build summary >> text=Light-up sleigh');
+    assert.equal(await p.evaluate(() => location.hash), '#/build/sleigh');
+    await saved();
+    assert.equal(google.store['mothball.builds'].sleigh._deleted, undefined);
+  } finally { await phone.close(); }
+}
+
 async function moveChecks({ ctx, base, assert }) {
   const { DemoLedger } = await import(new URL('../js/kit/ledger.js', import.meta.url));
   const google = new DemoLedger({ 'mothball.builds': [{ id: 'sleigh', name: 'Light-up sleigh', season: 'christmas' }], 'mothball.totes': [
