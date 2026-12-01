@@ -37,7 +37,7 @@ const shortDay = day => { const s = dayText(day), y = `, ${new Date().getFullYea
 const keep = s => s.replace(/ /g, '\u00a0');
 const since = t => isOut(t) ? (t.unpacked ? 'out since ' + keep(shortDay(t.unpacked)) : '') : t.packed ? 'packed ' + keep(agoText(t.packed)) : '';
 // A tote's row: its number, then a line and what's under it, and 'out' beside a tote that's out.
-const toteRow = (t, line, sub) => h('li', {}, h('a', { class: 'row', href: '#' + t.id },
+const toteRow = (t, line, sub) => h('li', {}, h('a', { class: 'row', href: '#' + t.id, 'data-key': 'tote:' + t.id + ':' + line },
   h('span', { class: 'num' }, t.id),
   h('span', { class: 'main' }, h('span', { class: 't' }, line), h('span', { class: 's' }, sub)),
   isOut(t) ? h('span', { class: 'meta' }, h('span', { class: 'chip' }, 'out')) : null));
@@ -139,7 +139,7 @@ function renderTote(t) {
   const unpack = h('button', { type: 'button', class: away ? 'btn' : 'btn ghost', onclick: () => unpacked(t) }, 'I unpacked it');
   return [
     h('p', { class: 'crumb' }, h('a', { href: '#' }, '‹ All totes')),
-    h('div', { class: 'tape-wrap' }, h('span', { class: 'tape-cap' }, `Tote ${t.id} · ${seasonName(t.season)}`), h('div', { class: 'tape' }, t.name)),
+    h('div', { class: 'tape-wrap' }, h('span', { class: 'tape-cap' }, `Tote ${t.id} · ${seasonName(t.season)}`), h('h2', { class: 'tape' }, t.name)),
     h('p', { class: 'where' }, h('b', {}, 'Lives: '), t.place || 'not set', t.box ? ` · moving box ${t.box}` : ''),
     h('p', { class: 'muted' }, out ? (t.unpacked ? `Out since ${dayText(t.unpacked)}.` : 'Out.') : t.packed ? `Packed ${dayText(t.packed)}.` : 'Not packed yet.'),
     h('div', { class: 'btns pack' }, away ? [unpack, pack] : [pack, unpack]),
@@ -149,7 +149,7 @@ function renderTote(t) {
     items.length ? h('ul', { class: 'list checks' }, items.map((it, i) => {
       const k = keys[i];
       return h('li', { class: movable ? 'moves' : null }, h('label', { class: 'row check' + (checked.has(k) ? ' dim' : '') },
-        h('input', { type: 'checkbox', checked: checked.has(k), onchange: e => { e.target.checked ? checked.add(k) : checked.delete(k); render(); } }),
+        h('input', { type: 'checkbox', 'data-key': 'tick:' + k, checked: checked.has(k), onchange: e => { e.target.checked ? checked.add(k) : checked.delete(k); render(); } }),
         h('span', { class: 'main' }, h('span', { class: 't' }, it))),
         movable ? h('button', { type: 'button', class: 'linkish move', 'aria-label': `Move ${it} to another tote`, onclick: fresh(() => moveLine(t, i, it)) }, 'Move') : null);
     })) : h('p', { class: 'muted' }, 'Nothing listed.'),
