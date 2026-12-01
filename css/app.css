@@ -7,7 +7,7 @@
 .small { font-size: 14px; margin-top: -6px; }
 details.build summary { cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 19px; list-style: none; min-height: 44px; }
 details.build summary::-webkit-details-marker { display: none; }
-details.build summary::after { content: "▾"; color: var(--ink3); } details.build[open] summary::after { content: "▴"; }
+details.build summary::after { content: "▾" / ""; color: var(--ink3); } details.build[open] summary::after { content: "▴" / ""; } /* for the eye: a summary says open or closed itself */
 details.build[open] summary { margin-bottom: 10px; }
 ol.steps { padding-left: 22px; margin: 0 0 10px; } ol.steps li { margin: 0 0 6px; }
 .note { border-left: 5px solid var(--warn); }

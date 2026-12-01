@@ -184,6 +184,9 @@ export async function appChecks({ page, ctx, base, assert, problems }) {
     fields: [['Number', 'The number on its sticker. Changing it needs a new sticker.'], ['What it is', ''], ['Moving box number', 'From Manifest, while it travels.']] });
   // the phone's text at 150% and 200%: names read whole, nothing runs off the screen
   await (await import('./kit-checks.mjs')).zoomChecks({ browser: ctx.browser(), base, assert, hashes: ['', '#02', '#/builds', '#/build/pumpkins'], sheet: { hash: '#02', open: ['text=I packed it'] } });
+  // names a screen reader reads: no arrow drawn for the eye, every picture named
+  await (await import('./kit-checks.mjs')).nameChecks({ browser: ctx.browser(), base, assert, hashes: ['', '#02', '#/builds', '#/build/pumpkins', '#/label/02'],
+    want: [['link', 'All totes'], ['link', 'Build cards'], ['image', 'QR code for tag.junkdrawer.works/t/02']] });
   // what a screen reader is handed: a press's toast, not the screen; a search said once typing stops
   await (await import('./kit-checks.mjs')).liveChecks({ browser: ctx.browser(), base, assert, path: '#02', press: async p => p.click('text=I unpacked it') });
   await (await import('./kit-checks.mjs')).liveChecks({ browser: ctx.browser(), base, assert, search: '.search', words: 'usb' });

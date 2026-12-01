@@ -1,5 +1,5 @@
 // Mothball: what's in each seasonal tote, and how to bring every build in it back to life next year.
-import { $, h, mount, toast, undoToast, announce, sayFound, sayLedger, sheet, confirmSheet, route, go, dayText, agoText, qrSvg, loadQr, today, lines, held, sampleLink, onRoute, saveFile, bringBack } from './kit/ui.js';
+import { $, h, mount, toast, undoToast, announce, sayFound, sayLedger, sheet, confirmSheet, route, go, dayText, agoText, qrSvg, loadQr, today, lines, held, sampleLink, onRoute, saveFile, bringBack, crumb, newTab } from './kit/ui.js';
 import { Ledger, watchConnectLinks, importSummary, refusedLine, STILL_LOADING } from './kit/ledger.js';
 import { tagUrl } from './kit/tags.js';
 import { nfcPanel } from './kit/panel.js';
@@ -128,7 +128,7 @@ function buildCard(b, open = false, key = '', here = null) {
     b.quirks ? h('div', { class: 'notice' }, h('p', {}, h('b', {}, 'Watch for: '), b.quirks)) : null,
     lines(b.packing).length ? [h('h3', {}, 'Packing it'), h('ul', {}, lines(b.packing).map(l => h('li', {}, l)))] : null,
     h('div', { class: 'btns' },
-      b.guide ? h('a', { class: 'btn ghost', href: b.guide, target: '_blank', rel: 'noopener' }, 'Build guide') : null,
+      b.guide ? h('a', { class: 'btn ghost', href: b.guide, target: '_blank', rel: 'noopener' }, 'Build guide', newTab()) : null,
       h('a', { class: 'btn ghost', href: '#/build/' + b.id }, 'Edit card'),
       movable ? h('button', { type: 'button', class: 'btn ghost', 'aria-label': `Move ${b.name} to another tote`, onclick: fresh(() => moveCard(here, b)) }, 'Move') : null));
 }
@@ -141,7 +141,7 @@ function renderTote(t) {
   const pack = h('button', { type: 'button', class: away ? 'btn ghost' : 'btn', onclick: () => packed(t) }, 'I packed it');
   const unpack = h('button', { type: 'button', class: away ? 'btn' : 'btn ghost', onclick: () => unpacked(t) }, 'I unpacked it');
   return [
-    h('p', { class: 'crumb' }, h('a', { href: '#' }, '‹ All totes')),
+    crumb('#', 'All totes'),
     h('div', { class: 'tape-wrap' }, h('span', { class: 'tape-cap' }, `Tote ${t.id} · ${seasonName(t.season)}`), h('h2', { class: 'tape' }, t.name)),
     h('p', { class: 'where' }, h('b', {}, 'Lives: '), t.place || 'not set', t.box ? ` · moving box ${t.box}` : ''),
     h('p', { class: 'muted' }, out ? (t.unpacked ? `Out since ${dayText(t.unpacked)}.` : 'Out.') : t.packed ? `Packed ${dayText(t.packed)}.` : 'Not packed yet.'),
@@ -269,7 +269,7 @@ async function editTote(t) {
 function renderBuilds() {
   const wait = ledger.notReady(...COLLS);
   return [
-    h('p', { class: 'crumb' }, h('a', { href: '#' }, '‹ All totes')),
+    crumb('#', 'All totes'),
     h('h2', {}, 'Build cards'),
     h('p', { class: 'muted' }, 'One card per build: how it\'s powered, which firmware it runs, and the steps to bring it up again.'),
     h('ul', { class: 'list' }, builds().map(b => h('li', {}, h('a', { class: 'row', href: '#/build/' + b.id },
@@ -280,7 +280,7 @@ function renderBuilds() {
   ];
 }
 function renderBuild(b) {
-  return [h('p', { class: 'crumb' }, h('a', { href: '#/builds' }, '‹ Build cards')), buildCard(b, true),
+  return [crumb('#/builds', 'Build cards'), buildCard(b, true),
     h('div', { class: 'btns' }, h('button', { type: 'button', class: 'btn', onclick: () => editBuild(b) }, 'Edit'))];
 }
 async function editBuild(b) {
@@ -332,11 +332,11 @@ let qrAsked = false, qrFailed = false;
 function renderLabel(t) {
   if (!window.qrcode) {
     if (!qrAsked) { qrAsked = true; loadQr().then(render, () => { qrFailed = true; render(); }); }
-    return [h('div', { class: 'no-print' }, h('p', { class: 'crumb' }, h('a', { href: '#' + t.id }, '‹ Tote ' + t.id)),
+    return [h('div', { class: 'no-print' }, crumb('#' + t.id, 'Tote ' + t.id),
       h('p', { class: 'empty', role: 'status' }, qrFailed ? 'The QR code didn\'t load. Reload the page to try again.' : 'Making the QR code…'))];
   }
   return [
-    h('div', { class: 'no-print' }, h('p', { class: 'crumb' }, h('a', { href: '#' + t.id }, '‹ Tote ' + t.id)),
+    h('div', { class: 'no-print' }, crumb('#' + t.id, 'Tote ' + t.id),
       h('p', { class: 'muted' }, 'Print it, trim it and tape it to the end of the tote, with the NFC sticker under the tape.'),
       h('div', { class: 'btns' }, h('button', { type: 'button', class: 'btn', onclick: () => print() }, 'Print'))),
     h('div', { class: 'label' },
@@ -364,7 +364,7 @@ function render() {
     // 1.1 mends to 01): that tote, not "Set up tote 1" beside it
     if (!tote(r.id) && /^[0-9]$/.test(r.id) && tote('0' + r.id)) { history.replaceState(null, '', location.pathname + location.search + '#0' + r.id); render(); return; }
     const t = tote(r.id), wait = ledger.notReady(...COLLS);
-    body = t ? renderTote(t) : [h('p', { class: 'crumb' }, h('a', { href: '#' }, '‹ All totes')), h('p', { class: 'empty' }, wait || `No tote ${r.id} yet.`),
+    body = t ? renderTote(t) : [crumb('#', 'All totes'), h('p', { class: 'empty' }, wait || `No tote ${r.id} yet.`),
       !wait ? h('div', { class: 'btns' }, h('button', { type: 'button', class: 'btn', onclick: fresh(() => tote(r.id) ? render() : editTote({ id: r.id, name: '', items: [], builds: [] }).catch(() => {})) }, `Set up tote ${r.id}`)) : null];
   } else body = renderHome();
   mount(app, body);
