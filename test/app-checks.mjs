@@ -179,6 +179,9 @@ export async function appChecks({ page, ctx, base, assert, problems }) {
   // a screen reader's place: the tote's name is a heading and takes the focus; a tick keeps it on the same box
   await (await import('./kit-checks.mjs')).focusChecks({ browser: ctx.browser(), base, assert, row: '.seasons a.row[href="#02"]', name: 'Porch train',
     press: async p => { await p.locator('.checks input').nth(1).focus(); await p.keyboard.press('Space'); }, kept: '.checks li:nth-child(2) input:checked' });
+  // what a screen reader is handed: a press's toast, not the screen; a search said once typing stops
+  await (await import('./kit-checks.mjs')).liveChecks({ browser: ctx.browser(), base, assert, path: '#02', press: async p => p.click('text=I unpacked it') });
+  await (await import('./kit-checks.mjs')).liveChecks({ browser: ctx.browser(), base, assert, search: '.search', words: 'usb' });
   // Back from a tote 40 rows down lands where the list was
   const { backKeepsPlace } = await import('./kit-checks.mjs');
   // every link, button and card header on the sample's screens is a 44 px target

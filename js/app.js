@@ -1,5 +1,5 @@
 // Mothball: what's in each seasonal tote, and how to bring every build in it back to life next year.
-import { $, h, mount, toast, undoToast, sheet, confirmSheet, route, go, dayText, agoText, qrSvg, loadQr, today, lines, held, sampleLink, onRoute, saveFile, bringBack } from './kit/ui.js';
+import { $, h, mount, toast, undoToast, announce, sayFound, sayLedger, sheet, confirmSheet, route, go, dayText, agoText, qrSvg, loadQr, today, lines, held, sampleLink, onRoute, saveFile, bringBack } from './kit/ui.js';
 import { Ledger, watchConnectLinks, importSummary, refusedLine, STILL_LOADING } from './kit/ledger.js';
 import { tagUrl } from './kit/tags.js';
 import { nfcPanel } from './kit/panel.js';
@@ -62,8 +62,11 @@ function renderHome() {
     const q = query.trim(), hits = q ? findIn(q, totes(), builds()) : [];
     seasons.hidden = !!q; found.hidden = !q;
     mount(found, !q ? [] : hits.length ? hits.map(foundRow) : h('li', { class: 'empty' }, `No "${q}" in any tote.`));
+    return hits.length;
   };
-  const search = list.length || query ? h('input', { class: 'search', type: 'search', placeholder: 'Do I have…', value: query, 'aria-label': 'Search the totes', oninput: e => { query = e.target.value; show(); } }) : null;
+  // what it found is said once typing stops (the list under the box isn't read out at every letter)
+  const search = list.length || query ? h('input', { class: 'search', type: 'search', placeholder: 'Do I have…', value: query, 'aria-label': 'Search the totes',
+    oninput: e => { query = e.target.value; const n = show(); if (query.trim()) sayFound(n, `No "${query.trim()}" in any tote.`); else announce(''); } }) : null;
   show();
   return [
     soon ? h('div', { class: 'notice warn' }, h('p', {}, h('b', {}, soon.head), soon.text)) : null,
@@ -372,6 +375,8 @@ function render() {
 
 onRoute(render);
 ledger.on(() => { const st = $('#sync'); if (st) { st.className = 'sync ' + ledger.state; st.textContent = ledger.statusText(); } });
+// The ledger's line said aloud only when it goes wrong, and when it's saved again after that
+sayLedger(ledger);
 render();
 ledger.keepUp(COLLS, render);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
