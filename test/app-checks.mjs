@@ -182,6 +182,8 @@ export async function appChecks({ page, ctx, base, assert, problems }) {
   // a field is named by its label alone, and its hint is its description
   await (await import('./kit-checks.mjs')).sheetNames({ browser: ctx.browser(), base, assert, path: '#01', open: ['#app button:text-is("Edit")'],
     fields: [['Number', 'The number on its sticker. Changing it needs a new sticker.'], ['What it is', ''], ['Moving box number', 'From Manifest, while it travels.']] });
+  // the phone's text at 150% and 200%: names read whole, nothing runs off the screen
+  await (await import('./kit-checks.mjs')).zoomChecks({ browser: ctx.browser(), base, assert, hashes: ['', '#02', '#/builds', '#/build/pumpkins'], sheet: { hash: '#02', open: ['text=I packed it'] } });
   // what a screen reader is handed: a press's toast, not the screen; a search said once typing stops
   await (await import('./kit-checks.mjs')).liveChecks({ browser: ctx.browser(), base, assert, path: '#02', press: async p => p.click('text=I unpacked it') });
   await (await import('./kit-checks.mjs')).liveChecks({ browser: ctx.browser(), base, assert, search: '.search', words: 'usb' });
