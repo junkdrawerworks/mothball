@@ -91,8 +91,8 @@ function saveCopy() {
 // one here gets what's blank in it and the file's new lines, and nothing typed here is blanked or replaced. A record
 // deleted here stays deleted, and one the file has in the wrong shape is skipped and named. A copy from Save a copy is a
 // way back after a mistake: the totes and cards deleted here since it was saved, and the contents lines, build card
-// ticks, notes and other fields taken out of them since, are offered back in one question, each ticked (a line or a
-// card that's in another tote now unticked), so what was taken out on purpose can stay out.
+// ticks, notes and other fields taken out of them since, are offered back in one question, each ticked (a contents
+// line that's in another tote now unticked), so what was taken out on purpose can stay out.
 function importFile() {
   const input = h('input', { type: 'file', accept: '.json,application/json' });
   input.addEventListener('change', async () => {

@@ -139,7 +139,7 @@ test('a saved copy imported: each line, card tick, note and field taken out here
   // since the copy: tote 07's shelf blanked, two lines taken out (Magnets moved to tote 03), the card unticked, the note
   // cleared with Done; the card's power blanked
   const here = { 'totes/07': { id: '07', name: 'Garlands', place: '', items: ['Hooks'], builds: [], note: '' },
-    'totes/03': { id: '03', name: 'Lights', items: ['Timer', 'magnets'] },
+    'totes/03': { id: '03', name: 'Lights', items: ['Timer', 'magnets'], builds: ['sleigh'] },
     'builds/sleigh': { id: 'sleigh', name: 'Light-up sleigh', power: '', bringup: 'Plug in the base' } };
   const at = (c, id) => here[c + '/' + id] || null, none = () => false, all = [here['totes/07'], here['totes/03']];
   const r = mergeImport(copy, at, none, { back: true, all });
@@ -148,7 +148,7 @@ test('a saved copy imported: each line, card tick, note and field taken out here
     ['totes', '07', 'place', 'Attic', true, null],
     ['totes', '07', 'items', 'Garland (3)', true, null],
     ['totes', '07', 'items', 'Magnets', false, '03'],   // in tote 03 now: back in 07 it would be in both, so it starts unticked
-    ['totes', '07', 'builds', 'sleigh', true, null],
+    ['totes', '07', 'builds', 'sleigh', true, null],   // a build card can be in several totes: tote 03's too, it starts ticked
     ['totes', '07', 'note', 'Buy clips.', true, null]], 'what the copy would put back, piece by piece');
   assert.equal(new Set(r.pieces.map(p => p.key)).size, 6, 'two pieces share a key');
   assert.equal(r.res.filled, 0, 'a copy\'s pieces go in the question, not in quietly as filled in');

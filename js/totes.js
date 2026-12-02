@@ -108,14 +108,15 @@ export function checkImport(coll, d) {
 // shape. With back (the file is a saved copy), a record deleted here goes in back, whole ([coll, doc]), for the app to
 // offer; and each contents line, build card tick and field the copy would put back into a tote or a card here (taken
 // out since it was saved, perhaps on purpose) is a piece for the app to offer in the same question: { key, coll, id,
-// path, line or value, ticked, now }. A line or a card that's in another tote here now (moved there) starts unticked,
-// with now that tote's number: brought back, it would be in both. take(key) says which pieces go in (the keys ticked;
-// each piece then says taken); without it, all of them. all: every tote here, to look for a line in another.
+// path, line or value, ticked, now }. A contents line that's in another tote here now (moved there) starts unticked,
+// with now that tote's number: brought back, it would be in both. (A build card can be in several totes, so its tick
+// starts ticked like the rest.) take(key) says which pieces go in (the keys ticked; each piece then says taken); without
+// it, all of them. all: every tote here, to look for a line in another.
 const pieceKey = (coll, id, p) => JSON.stringify([coll, id, p.path, p.line ?? null, p.n ?? null]);
 const lineKey = s => String(s).trim().toLowerCase();
 function movedTo(coll, id, p, all) {
-  if (coll !== 'totes' || p.line == null || p.path.length !== 1 || !['items', 'builds'].includes(p.path[0])) return null;
-  return all.find(t => t.id !== id && (t[p.path[0]] || []).some(x => typeof x === 'string' && lineKey(x) === lineKey(p.line)))?.id ?? null;
+  if (coll !== 'totes' || p.line == null || p.path.length !== 1 || p.path[0] !== 'items') return null;
+  return all.find(t => t.id !== id && (t.items || []).some(x => typeof x === 'string' && lineKey(x) === lineKey(p.line)))?.id ?? null;
 }
 export function mergeImport(data, here, gone, { back = false, take = null, all = [] } = {}) {
   if (!data || typeof data !== 'object' || Array.isArray(data) || (data.builds == null && data.totes == null)) throw new Error('not a Mothball import');
