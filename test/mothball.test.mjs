@@ -130,3 +130,46 @@ test('a saved copy imported: records deleted here since are offered back whole, 
   const plain = mergeImport(copy, (c, id) => here[c + '/' + id] || null, gone);
   assert.deepEqual([plain.back, plain.res.gone], [[], 2]);
 });
+
+test('a saved copy imported: each line, card tick, note and field taken out here since is offered, and only those ticked go back', () => {
+  const copy = { copy: { app: 'mothball', saved: '2026-11-20T15:00:00Z' },
+    builds: [{ id: 'sleigh', name: 'Light-up sleigh', power: '12 V 2 A', bringup: 'Plug in the base' }],
+    totes: [{ id: '07', name: 'Garlands', place: 'Attic', items: ['Garland (3)', 'Magnets', 'Hooks'], builds: ['sleigh'], note: 'Buy clips.' },
+      { id: '03', name: 'Lights', items: ['Timer'] }] };
+  // since the copy: tote 07's shelf blanked, two lines taken out (Magnets moved to tote 03), the card unticked, the note
+  // cleared with Done; the card's power blanked
+  const here = { 'totes/07': { id: '07', name: 'Garlands', place: '', items: ['Hooks'], builds: [], note: '' },
+    'totes/03': { id: '03', name: 'Lights', items: ['Timer', 'magnets'] },
+    'builds/sleigh': { id: 'sleigh', name: 'Light-up sleigh', power: '', bringup: 'Plug in the base' } };
+  const at = (c, id) => here[c + '/' + id] || null, none = () => false, all = [here['totes/07'], here['totes/03']];
+  const r = mergeImport(copy, at, none, { back: true, all });
+  assert.deepEqual(r.pieces.map(p => [p.coll, p.id, p.path.join('.'), p.line ?? p.value, p.ticked, p.now]), [
+    ['builds', 'sleigh', 'power', '12 V 2 A', true, null],
+    ['totes', '07', 'place', 'Attic', true, null],
+    ['totes', '07', 'items', 'Garland (3)', true, null],
+    ['totes', '07', 'items', 'Magnets', false, '03'],   // in tote 03 now: back in 07 it would be in both, so it starts unticked
+    ['totes', '07', 'builds', 'sleigh', true, null],
+    ['totes', '07', 'note', 'Buy clips.', true, null]], 'what the copy would put back, piece by piece');
+  assert.equal(new Set(r.pieces.map(p => p.key)).size, 6, 'two pieces share a key');
+  assert.equal(r.res.filled, 0, 'a copy\'s pieces go in the question, not in quietly as filled in');
+  // as the question starts (Magnets unticked), with the note unticked too (cleared on purpose): those two stay out
+  const note = r.pieces.find(p => p.path[0] === 'note').key, ticked = new Set(r.pieces.filter(p => p.ticked && p.key !== note).map(p => p.key));
+  const t = mergeImport(copy, at, none, { back: true, all, take: k => ticked.has(k) });
+  const put = Object.fromEntries(t.puts.map(([c, d]) => [c + '/' + d.id, d]));
+  assert.deepEqual(put['totes/07'], { id: '07', name: 'Garlands', place: 'Attic', items: ['Hooks', 'Garland (3)'], builds: ['sleigh'], note: '' });
+  assert.deepEqual(put['builds/sleigh'], { ...here['builds/sleigh'], power: '12 V 2 A' });
+  assert.deepEqual(t.pieces.map(p => p.taken), [true, true, true, false, true, false]);
+  // nothing ticked (or Leave them out): nothing goes back
+  assert.deepEqual(mergeImport(copy, at, none, { back: true, all, take: () => false }).puts, []);
+  // a line here twice in the file is two pieces, and a list blank here comes back a line at a time
+  const two = mergeImport({ copy: copy.copy, totes: [{ id: '07', name: 'Garlands', items: ['Cord', 'Cord', 'Hooks'] }] }, at, none, { back: true, all });
+  assert.deepEqual(two.pieces.map(p => [p.line, p.n]), [['Cord', 1], ['Cord', 2]]);
+  const blankList = mergeImport({ copy: copy.copy, totes: [{ id: '07', name: 'Garlands', builds: ['sleigh', 'pumpkins'] }] }, at, none,
+    { back: true, all, take: k => JSON.parse(k)[3] === 'pumpkins' });
+  assert.deepEqual(blankList.puts[0][1].builds, ['pumpkins']);
+  // an import file that isn't a copy fills in quietly, as before
+  const plain = mergeImport({ ...copy, copy: undefined }, at, none, { all });
+  assert.deepEqual(plain.pieces, []);
+  assert.deepEqual(plain.puts.find(([c, d]) => d.id === '07')[1], { id: '07', name: 'Garlands', place: 'Attic', items: ['Hooks', 'Garland (3)', 'Magnets'], builds: ['sleigh'], note: 'Buy clips.' });
+  assert.equal(plain.res.filled, 2);
+});

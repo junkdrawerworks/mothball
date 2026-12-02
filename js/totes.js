@@ -104,11 +104,22 @@ export function checkImport(coll, d) {
 // An import file ({ builds: [...], totes: [...] }) over this phone's records. here(coll, id) is the record here,
 // gone(coll, id) true for one deleted here. Each record only fills in (the kit's fillIn): nothing typed here is blanked
 // or replaced, contents and build cards gain the file's lines they don't have, and a record deleted here stays deleted.
-// Returns { puts: [[coll, doc]], res, back } (res for the kit's importSummary). Throws on a file that isn't this shape.
-// With back (the file is a saved copy), a record deleted here goes in back, whole ([coll, doc]), for the app to offer.
-export function mergeImport(data, here, gone, { back = false } = {}) {
+// Returns { puts: [[coll, doc]], res, back, pieces } (res for the kit's importSummary). Throws on a file that isn't this
+// shape. With back (the file is a saved copy), a record deleted here goes in back, whole ([coll, doc]), for the app to
+// offer; and each contents line, build card tick and field the copy would put back into a tote or a card here (taken
+// out since it was saved, perhaps on purpose) is a piece for the app to offer in the same question: { key, coll, id,
+// path, line or value, ticked, now }. A line or a card that's in another tote here now (moved there) starts unticked,
+// with now that tote's number: brought back, it would be in both. take(key) says which pieces go in (the keys ticked;
+// each piece then says taken); without it, all of them. all: every tote here, to look for a line in another.
+const pieceKey = (coll, id, p) => JSON.stringify([coll, id, p.path, p.line ?? null, p.n ?? null]);
+const lineKey = s => String(s).trim().toLowerCase();
+function movedTo(coll, id, p, all) {
+  if (coll !== 'totes' || p.line == null || p.path.length !== 1 || !['items', 'builds'].includes(p.path[0])) return null;
+  return all.find(t => t.id !== id && (t[p.path[0]] || []).some(x => typeof x === 'string' && lineKey(x) === lineKey(p.line)))?.id ?? null;
+}
+export function mergeImport(data, here, gone, { back = false, take = null, all = [] } = {}) {
   if (!data || typeof data !== 'object' || Array.isArray(data) || (data.builds == null && data.totes == null)) throw new Error('not a Mothball import');
-  const puts = [], mine = {}, res = { added: 0, filled: 0, kept: 0, gone: 0, skipped: [] }, offer = [];
+  const puts = [], mine = {}, res = { added: 0, filled: 0, kept: 0, gone: 0, skipped: [] }, offer = [], pieces = [];
   for (const [coll, list] of [['builds', data.builds], ['totes', data.totes]]) {
     if (list == null) continue;
     if (!Array.isArray(list)) throw new Error('not a Mothball import');
@@ -121,13 +132,21 @@ export function mergeImport(data, here, gone, { back = false } = {}) {
         continue;
       }
       const was = mine[key] || here(coll, id);
-      const { doc, filled, kept } = was ? fillIn(was, c.rec) : { doc: c.rec, filled: [], kept: [] };
+      // a saved copy's: each piece offered, and in only as take says (a piece of a record given twice is offered once)
+      const these = [], pick = back && was ? p => {
+        const k = pieceKey(coll, id, p), taken = take ? !!take(k) : true, now = movedTo(coll, id, p, all);
+        if (!pieces.some(x => x.key === k)) these.push({ key: k, coll, id, ...p, ticked: !now, now, ...(take ? { taken } : {}) });
+        return taken;
+      } : null;
+      const { doc, filled, kept } = was ? fillIn(was, c.rec, {}, pick) : { doc: c.rec, filled: [], kept: [] };
       if (typeof doc.name !== 'string' || !doc.name.trim()) { res.skipped.push(`"${id}" (no name)`); continue; }
       if (refusal(doc)) { res.skipped.push(`"${id}" (too big to save)`); continue; }
-      if (!was) res.added++; else if (filled.length && !mine[key]) res.filled++;
+      pieces.push(...these);
+      // a copy's pieces are counted as brought back or left out, by the app, not as filled in
+      if (!was) res.added++; else if (filled.length && !mine[key] && !pick) res.filled++;
       if (kept.length && !mine[key]) res.kept++;
       if (!was || filled.length) { mine[key] = doc; puts.push([coll, doc]); }
     }
   }
-  return { puts, res, back: offer };
+  return { puts, res, back: offer, pieces };
 }

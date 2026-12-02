@@ -200,8 +200,10 @@ export async function appChecks({ page, ctx, base, assert, problems }) {
 
 // A sticker t/1 for a tote that's 01 (the ledger script mends a tote typed as 1 under its first version to 01) opens
 // tote 01, not "Set up tote 1"; a number with no tote of either kind is offered as before.
-// Save a copy, then mistakes (a tote's list cleared, a tote and a build card deleted), then the copy imported: the list
-// gets its lines back, and the tote and card deleted since are offered back, each ticked; one left unticked stays deleted.
+// Save a copy, then mistakes and changes made on purpose (two of tote 07's lines taken out and one moved to tote 01, tote
+// 01's note cleared with Done, a tote and a build card deleted), then the copy imported: the tote and card are offered
+// back, and so is each line and the note, each ticked, under its tote, but the line now in tote 01 starts unticked; what's
+// left unticked stays out. Imported again with Leave them out, nothing comes back.
 async function copyChecks({ page, base, assert }) {
   await page.evaluate(() => { location.hash = ''; });
   await page.waitForSelector('.row >> text=Garlands and the sleigh');
@@ -214,28 +216,63 @@ async function copyChecks({ page, base, assert }) {
   assert.deepEqual([copy.totes.length, copy.builds.length], [here.totes, here.builds]);
   assert.deepEqual([...copy.totes, ...copy.builds].filter(d => Object.keys(d).some(k => k.startsWith('_'))), [], 'the ledger\'s own fields went in the copy');
   await page.waitForSelector(`.toast.show >> text=Saved ${dl.suggestedFilename()}: ${here.totes} totes and ${here.builds} build cards. Import reads it back.`);
-  // the mistakes
-  await page.evaluate(() => { const { ledger, render } = window.__mothball; ledger.put('totes', { ...ledger.doc('totes', '07'), items: [] }); ledger.del('totes', '09'); ledger.del('builds', 'sleigh'); render(); });
+  // the changes: two lines out of tote 07 and Magnets moved to tote 01 (as Move saves them), tote 01's note cleared
+  // with Done, tote 09 and the sleigh's card deleted
+  await page.evaluate(() => {
+    const { ledger, render } = window.__mothball, t07 = ledger.doc('totes', '07'), t01 = ledger.doc('totes', '01');
+    ledger.put('totes', { ...t07, items: ['Garland (3)'] });
+    ledger.put('totes', { ...t01, items: [...t01.items, 'Magnets'] });
+    ledger.del('totes', '09'); ledger.del('builds', 'sleigh'); render();
+  });
+  await page.evaluate(() => { location.hash = '#01'; });
+  await page.locator('.note button', { hasText: 'Done' }).click();
+  await page.getByRole('dialog', { name: 'Clear the note?' }).locator('button[type=submit]').click();
+  await page.waitForFunction(() => !document.querySelector('.note'));
+  await page.evaluate(() => { location.hash = ''; });
   await page.waitForFunction(() => ![...document.querySelectorAll('.row .t')].some(t => t.textContent === 'Fans'));
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('text=Import')]);
-  await chooser.setFiles({ name: dl.suggestedFilename(), mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(copy)) });
-  const ask = page.getByRole('dialog', { name: 'Bring back 2 records?' });
+  const importCopy = async () => {
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('text=Import')]);
+    await chooser.setFiles({ name: dl.suggestedFilename(), mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(copy)) });
+  };
+  await importCopy();
+  const ask = page.getByRole('dialog', { name: 'Bring back 6 things?' });
   await ask.waitFor();
-  assert.match(await ask.locator('form > div:not(.sheet-bar) > p').textContent(), /^These records were deleted here since this copy was saved \([A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} [ap]m\)\. Untick any to leave deleted\.$/);
-  assert.deepEqual(await ask.locator('.pick span').allTextContents(), ['Light-up sleigh (build card)', 'Tote 09: Fans']);
-  assert.deepEqual(await ask.locator('.pick input').evaluateAll(bs => bs.map(b => b.checked)), [true, true]);
-  assert.deepEqual(await ask.locator('.sheet-bar button').allTextContents(), ['Leave deleted', 'Bring back']);
+  assert.match(await ask.locator('form > div:not(.sheet-bar) > p').textContent(), /^These were deleted or taken out here since this copy was saved \([A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} [ap]m\)\. Untick any you took out on purpose\.$/);
+  const picks = () => ask.locator('.pick').evaluateAll(ls => ls.map(l => [l.closest('fieldset')?.querySelector('legend')?.textContent ?? '', l.querySelector('span').firstChild.textContent,
+    l.querySelector('.pick-note')?.textContent ?? '', l.querySelector('input').checked]));
+  const note = copy.totes.find(t => t.id === '01').note;
+  assert.deepEqual(await picks(), [
+    ['', 'Light-up sleigh (build card)', '', true], ['', 'Tote 09: Fans', '', true],
+    ['Tote 01: Pumpkins and the porch web', `Note to next year: ${note}`, '', true],
+    ['Tote 07: Garlands and the sleigh', '2.5 m extension lead', '', true], ['Tote 07: Garlands and the sleigh', 'Magnets', 'Now in tote 01', false],
+    ['Tote 07: Garlands and the sleigh', 'Spare magnets', '', true]], 'the question doesn\'t list each thing taken out, under its tote, ticked but the moved line');
+  assert.deepEqual(await ask.locator('.sheet-bar button').allTextContents(), ['Leave them out', 'Bring back']);
   await ask.locator('.pick', { hasText: 'Light-up sleigh' }).locator('input').uncheck();
+  await ask.locator('.pick', { hasText: 'Note to next year' }).locator('input').uncheck();
   await ask.locator('button', { hasText: 'Bring back' }).click();
-  await page.waitForSelector('.toast.show >> text=Filled in 1, brought back 1; left out 1 you deleted.');
-  const [t07, t09, sleigh] = await page.evaluate(() => [window.__mothball.ledger.doc('totes', '07'), window.__mothball.ledger.doc('totes', '09'), window.__mothball.ledger.doc('builds', 'sleigh')]);
-  assert.deepEqual(t07.items, ['Garland (3)', '2.5 m extension lead', 'Magnets', 'Spare magnets'], 'the cleared list didn\'t come back');
+  await page.waitForSelector('.toast.show >> text=Brought back 3, kept your edits; left out 3 you deleted.');
+  const docs = () => page.evaluate(() => ['07', '09', '01'].map(id => window.__mothball.ledger.doc('totes', id)).concat(window.__mothball.ledger.doc('builds', 'sleigh')));
+  let [t07, t09, t01, sleigh] = await docs();
+  assert.deepEqual(t07.items, ['Garland (3)', '2.5 m extension lead', 'Spare magnets'], 'the lines ticked didn\'t come back, or the moved one did');
+  assert.deepEqual(t01.items.filter(l => l === 'Magnets'), ['Magnets'], 'the moved line left the tote it went to');
+  assert.equal(t01.note, '', 'the note cleared with Done came back, unticked');
   assert.deepEqual([t09?.name, t09?.items], ['Fans', ['Fan', 'Cooler']], 'the deleted tote didn\'t come back whole');
   assert.equal(sleigh, null, 'a card left unticked came back');
   await page.waitForSelector('.row >> text=Fans');
-  // imported again with Leave deleted: nothing else comes back
-  const [again] = await Promise.all([page.waitForEvent('filechooser'), page.click('text=Import')]);
-  await again.setFiles({ name: dl.suggestedFilename(), mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(copy)) });
+  // imported again with Leave them out: nothing else comes back
+  await importCopy();
+  const again = page.getByRole('dialog', { name: 'Bring back 3 things?' });
+  await again.waitFor();
+  assert.deepEqual(await again.locator('.pick span').evaluateAll(ss => ss.filter(s => !s.classList.contains('pick-note')).map(s => s.firstChild.textContent)),
+    ['Light-up sleigh (build card)', `Note to next year: ${note}`, 'Magnets']);
+  await again.locator('button', { hasText: 'Leave them out' }).click();
+  await page.waitForSelector('.toast.show >> text=Nothing new in the file; your edits stay; left out 3 you deleted.');
+  [t07, t09, t01, sleigh] = await docs();
+  assert.deepEqual([t07.items, t01.note, sleigh], [['Garland (3)', '2.5 m extension lead', 'Spare magnets'], '', null]);
+  // a copy with only a deleted card to offer (any other file too) asks about it alone, as before
+  const only = { ...copy, totes: copy.totes.filter(t => t.id === '02') };
+  const [c3] = await Promise.all([page.waitForEvent('filechooser'), page.click('text=Import')]);
+  await c3.setFiles({ name: dl.suggestedFilename(), mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(only)) });
   const one = page.getByRole('dialog', { name: 'Bring back Light-up sleigh (build card)?' });
   await one.waitFor();
   assert.equal(await one.locator('form > p').textContent().then(t => t.replace(/\(.*\)/, '(…)')), 'This build card was deleted here since this copy was saved (…).');

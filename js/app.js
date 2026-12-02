@@ -90,26 +90,48 @@ function saveCopy() {
 // A JSON file of { builds: [...], totes: [...] }. It only fills in (mergeImport): a record new to this phone is added,
 // one here gets what's blank in it and the file's new lines, and nothing typed here is blanked or replaced. A record
 // deleted here stays deleted, and one the file has in the wrong shape is skipped and named. A copy from Save a copy is a
-// way back after a mistake: a tote's list gets back the lines it had, and the totes and cards deleted here since it was
-// saved are offered back, each ticked.
+// way back after a mistake: the totes and cards deleted here since it was saved, and the contents lines, build card
+// ticks, notes and other fields taken out of them since, are offered back in one question, each ticked (a line or a
+// card that's in another tote now unticked), so what was taken out on purpose can stay out.
 function importFile() {
   const input = h('input', { type: 'file', accept: '.json,application/json' });
   input.addEventListener('change', async () => {
     if (!COLLS.every(c => ledger.synced(c))) { toast(STILL_LOADING, 'bad'); return; }
     await ledger.catchUp(COLLS);
-    let merged, copy;
+    let merged, copy, data;
+    const merge = take => mergeImport(data, (c, id) => ledger.doc(c, id), (c, id) => ledger.gone(c, id), { back: !!copy, take, all: totes() });
     try {
-      const data = JSON.parse(await input.files[0].text());
+      data = JSON.parse(await input.files[0].text());
       copy = data?.copy?.app === 'mothball' ? data.copy : null;
-      merged = mergeImport(data, (c, id) => ledger.doc(c, id), (c, id) => ledger.gone(c, id), { back: !!copy });
+      merged = merge();
     } catch { toast('That file isn\'t a Mothball import.', 'bad'); return; }
     const label = ([coll, d]) => coll === 'totes' ? `Tote ${d.id}: ${d.name}` : `${d.name} (build card)`;
-    const back = merged.back.length ? await bringBack(merged.back.map(r => ({ key: r[0] + '/' + r[1].id, label: label(r) })), copy.saved, [merged.back.length === 1 && merged.back[0][0] === 'totes' ? 'tote' : merged.back.length === 1 ? 'build card' : 'record', 'records']) : [];
+    const ask = [...merged.back.map(r => ({ key: r[0] + '/' + r[1].id, label: label(r) })), ...merged.pieces.map(p => pieceItem(p, data))];
+    const chosen = ask.length ? await bringBack(ask, copy.saved, [merged.back.length === 1 && merged.back[0][0] === 'totes' ? 'tote' : merged.back.length === 1 ? 'build card' : 'record', 'records']) : [];
+    // the pieces go in as ticked, over the ledger's latest (a sync may have landed while the question was open)
+    if (merged.pieces.length) merged = merge(k => chosen.includes(k));
     for (const [coll, doc] of merged.puts) ledger.put(coll, doc);
-    for (const [coll, doc] of merged.back) if (back.includes(coll + '/' + doc.id)) ledger.put(coll, doc);
-    toast(importSummary({ ...merged.res, back: back.length, gone: merged.res.gone + merged.back.length - back.length }, ['record', 'records']), merged.res.skipped.length ? 'bad' : ''); render();
+    const back = merged.back.filter(([coll, doc]) => chosen.includes(coll + '/' + doc.id));
+    for (const [coll, doc] of back) ledger.put(coll, doc);
+    const n = back.length + merged.pieces.filter(p => p.taken).length, offered = merged.back.length + merged.pieces.length;
+    toast(importSummary({ ...merged.res, back: n, gone: merged.res.gone + offered - n }, ['record', 'records']), merged.res.skipped.length ? 'bad' : ''); render();
   });
   input.click();
+}
+// A piece of a saved copy, as the question lists it, under its tote or card: a contents line as it reads, a build card
+// by its name, a field by its label in Edit ('Note to next year: Buy clips'), and where a line that moved is now.
+const FIELDS = { totes: { name: 'What it is', season: 'Season', place: 'Where it lives', note: 'Note to next year', box: 'Moving box number', out: 'Out of storage',
+  packed: 'Packed', unpacked: 'Unpacked', tagged: 'Sticker written' },
+  builds: { name: 'Name', season: 'Season', power: 'Power', firmware: 'Firmware version', code: 'Where the code is', wifi: 'Wi-Fi', bringup: 'Bring it up',
+    packing: 'Packing it', quirks: 'Watch for', guide: 'Build guide link' } };
+const shown = v => { const s = String(v).replace(/\s+/g, ' ').trim(); return s.length > 120 ? s.slice(0, 118).trimEnd() + '…' : s; };
+function pieceItem(p, data) {
+  const rec = p.coll === 'totes' ? tote(p.id) : build(p.id), field = p.path[0];
+  const group = p.coll === 'totes' ? `Tote ${p.id}: ${rec?.name ?? ''}` : `${rec?.name ?? p.id} (build card)`;
+  const cardName = id => build(id)?.name || (Array.isArray(data?.builds) && data.builds.find(b => b?.id === id)?.name) || id;
+  const label = p.line != null ? (field === 'builds' ? `Build card: ${cardName(p.line)}` : field === 'items' ? p.line : `${FIELDS[p.coll][field] || field}: ${p.line}`)
+    : `${FIELDS[p.coll][field] || p.path.join(' ')}: ${shown(field === 'season' ? seasonName(p.value) : typeof p.value === 'boolean' ? (p.value ? 'yes' : 'no') : p.value)}`;
+  return { key: p.key, label, group, note: p.now ? `Now in tote ${p.now}` : '', checked: p.ticked };
 }
 
 // ---------------------------------------------------------------- one tote
