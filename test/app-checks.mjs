@@ -202,7 +202,7 @@ export async function appChecks({ page, ctx, base, assert, problems }) {
 // tote 01, not "Set up tote 1"; a number with no tote of either kind is offered as before.
 // Save a copy, then mistakes and changes made on purpose (two of tote 07's lines taken out and one moved to tote 01, tote
 // 01's note cleared with Done, a tote and a build card deleted), then the copy imported: the tote and card are offered
-// back, and so is each line and the note, each ticked, under its tote, but the line now in tote 01 starts unticked; what's
+// back under Deleted, and so is each line and the note, each ticked, under its tote, but the line now in tote 01 starts unticked; what's
 // left unticked stays out. Imported again with Leave them out, nothing comes back.
 async function copyChecks({ page, base, assert }) {
   await page.evaluate(() => { location.hash = ''; });
@@ -242,7 +242,7 @@ async function copyChecks({ page, base, assert }) {
     l.querySelector('.pick-note')?.textContent ?? '', l.querySelector('input').checked]));
   const note = copy.totes.find(t => t.id === '01').note;
   assert.deepEqual(await picks(), [
-    ['', 'Light-up sleigh (build card)', '', true], ['', 'Tote 09: Fans', '', true],
+    ['Deleted', 'Light-up sleigh (build card)', '', true], ['Deleted', 'Tote 09: Fans', '', true],
     ['Tote 01: Pumpkins and the porch web', `Note to next year: ${note}`, '', true],
     ['Tote 07: Garlands and the sleigh', '2.5 m extension lead', '', true], ['Tote 07: Garlands and the sleigh', 'Magnets', 'Now in tote 01', false],
     ['Tote 07: Garlands and the sleigh', 'Spare magnets', '', true]], 'the question doesn\'t list each thing taken out, under its tote, ticked but the moved line');
